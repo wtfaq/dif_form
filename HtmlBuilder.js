@@ -32,7 +32,7 @@ class HtmlBuilder{
 
     }
 
-    createAttributeHtml(attrs, objList = []){
+    createAttributeHtml(attrs, exclude = [], objList = []){
         let res = ``;
         if (Array.isArray(attrs) ) { //|| typeof attrs === "object"
             console.log(attrs, " IsArray");
@@ -41,10 +41,11 @@ class HtmlBuilder{
         else {
             if (objList.length === 0){
                 for (let k in attrs) {
+                    if (exclude.includes(k)) continue;
                     res += `${k}= "${attrs[k]}" `;
                 }
             }
-            else {
+            else if (!exclude.includes(attrs)) {
                 res += `${attrs}= "${objList[attrs]}" `
             }
         }
@@ -75,6 +76,11 @@ class HtmlBuilder{
                             break;
                         case key.includes("base"):
                             rs = `<base ${this.createAttributeHtml(k)}/>`;
+                            break;
+                        case key.includes("script"):
+                            rs = `<script ${this.createAttributeHtml(k, ["script" ?? ""])}> 
+                            ${k.script ?? ""} 
+                            </script>`;
                             break;
                         default:
                             rs = `<${key}> 
