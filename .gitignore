@@ -2,3 +2,7 @@ node_modules
 schema.json
 test_schema.json
 index.html
+.gitignore
+css
+script
+views

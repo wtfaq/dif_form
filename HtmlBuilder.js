@@ -7,14 +7,10 @@ class HtmlBuilder{
         this.body = htmlSchema.body;
     }
 
-    createHtml(){
-        console.log("html_config = ", this.html_config);
-        const html_configHtml = this.createAttributeHtml(this.html_config);
-        //Object.keys(this.html_config).map(key => this.createHtmlConfigHtml(key, this.html_config))
-
-        const head_configHtml = Object.keys(this.head_config).map(key => this.createHeadConfigHtml(key, this.head_config))
-
-        const bodyHtml = this.body.map(key => this.createBodyHtml(key))
+    createHtml(){ // Собирает весь html файл (Формы пока не обрабатывает)
+        const html_configHtml = this.createAttributeHtml(this.html_config); // Создание настроек html файла
+        const head_configHtml = Object.keys(this.head_config).map(key => this.createHeadConfigHtml(key, this.head_config)) // Создание head со всеми объектами
+        const bodyHtml = this.body.map(key => this.createBodyHtml(key)) // Создание body со всеми объектами
 
         return `
         <!DOCTYPE html>
@@ -32,9 +28,9 @@ class HtmlBuilder{
 
     }
 
-    createAttributeHtml(attrs, exclude = [], objList = []){
+    createAttributeHtml(attrs, exclude = [], objList = []){ // Создание любых аттрибутов (Работает, но нужны правки) (Комментарии после правок)
         let res = ``;
-        if (Array.isArray(attrs) ) { //|| typeof attrs === "object"
+        if (Array.isArray(attrs) ) { 
             console.log(attrs, " IsArray");
         }
 
@@ -45,29 +41,24 @@ class HtmlBuilder{
                     res += `${k}= "${attrs[k]}" `;
                 }
             }
-            else if (!exclude.includes(attrs)) {
+            else if (!exclude.includes(attrs)) { // Хотел сделать создание title через это
                 res += `${attrs}= "${objList[attrs]}" `
             }
         }
-        //res = `${attrs}= "${objList[attrs]}" `;
         
         return res
     }
 
 
-    createHeadConfigHtml(key, objList) {
+    createHeadConfigHtml(key, objList) { //Сборка массива head
         let res = ``;
 
-        ////console.log("key = ", key);
-
         switch (true) {
-            case Array.isArray(objList[key]):
+            case Array.isArray(objList[key]): // Если попал массив - перебор всех объектов внутри через map
                 let preres = objList[key].map(k => {
                     let rs = ``;
-                    
-                    ////console.log("k = ",k, "  key = ", key);
 
-                    switch (true) {
+                    switch (true) { // Сортировка по ключу попавшего массива
                         case key.includes("meta"):
                             rs = `<meta ${this.createAttributeHtml(k)}/>`;
                             break;
@@ -77,11 +68,19 @@ class HtmlBuilder{
                         case key.includes("base"):
                             rs = `<base ${this.createAttributeHtml(k)}/>`;
                             break;
-                        case key.includes("script"):
-                            rs = `<script ${this.createAttributeHtml(k, ["script" ?? ""])}> 
-                            ${k.script ?? ""} 
-                            </script>`;
-                            break;
+                        case key.includes("script"): // Добавление скрипта пока через файл. Если скрипт простой и без "", то можно в json через script прописать
+                            if (k.file){
+                                rs = `<script ${this.createAttributeHtml(k, ["file" ?? "/"])}> 
+                                ${fs.readFileSync(path.resolve(k.file), "utf-8")}
+                                </script>`;
+                                break;
+                            }
+                            else {
+                                rs = `<script ${this.createAttributeHtml(k, ["script" ?? "/"])}> 
+                                ${k.script ?? ""} 
+                                </script>`;
+                                break;
+                            }
                         default:
                             rs = `<${key}> 
                             ${this.createAttributeHtml(k)}
@@ -89,16 +88,20 @@ class HtmlBuilder{
                             break;
                     }
 
-                    ////console.log("rs = ", rs);
                     return rs
                 });
 
-                res = preres.join("\n");
+                res = preres.join("\n"); // Код перебрал все ключи внутри массива и распаковал это одним текстом в res
                 break;
-            case typeof objList[key] === "object":
-                res = `<style>
+            case key.includes("style"): // Обработка style
+                res = `<${key}>
                 ${this.createStyleHtml(objList[key])}
-                </style>`;
+                </${key}>`;
+                break;
+            case typeof objList[key] === "object": // Обработка объектов
+                res = `<${key}>
+                ${this.createAttributeHtml(objList[key])}
+                </${key}>`;
                 break;
             default:
                 res = `<${key}> 
@@ -106,16 +109,15 @@ class HtmlBuilder{
                 </${key}>`
                 break;
         }
-        ////console.log("res = ", res)
 
         return res
     }
 
-    createStyleHtml(key) {
+    createStyleHtml(key) { // Создание html кода style
         let preres = [];
         let res = ``;
 
-        for (let i in key) {
+        for (let i in key) { // Работает почти как атрибуты. Перебирает ключи - значения, только записывает по другому
             let rs = [];
             rs.push(`${i} {`);
 
@@ -132,7 +134,7 @@ class HtmlBuilder{
         return res
     }
 
-    createBodyHtml(obj){
+    createBodyHtml(obj){ // Создание html кода body
         const exclude = ["img", "br", "hr", "source", "track"];
 
         let res = ``;
@@ -141,7 +143,7 @@ class HtmlBuilder{
 
         for (let key in obj) {
             let middle = ``;
-            switch(true) {
+            switch(true) { // перебирает все поля, но если у поля есть дети в ins\inside, то перезапускает скрипт передав ins\inside
                 case key.includes("el"):
                     if (obj[key] in exclude){
                         if ("attribute" in obj){
@@ -170,8 +172,9 @@ class HtmlBuilder{
                         }
                     }
                     
-                case key.includes("text"):
-                    middle = `${obj[key]}`
+                case key.includes("text"): // Пока что внутристрочные объекты типа i или br и т.п. пишутся внутри text 
+                    if (typeof obj[key] === "object") middle = this.createTextHtml(obj[key]);
+                    else middle = `${obj[key]}`;
                     preres.push(middle);
                     break;
                 case key.includes("ins"):
@@ -187,11 +190,24 @@ class HtmlBuilder{
 
         return res
     }
+
+    createTextHtml(obj){ // Собирает текст. Думаю потом сделать чтобы был массив и он его перебирал. Внутри объекты с самим текстом и br/i и т.д.
+        let res = ``;
+        let preres = [];
+
+        for (let k in obj) {
+            preres.push(`${obj[k]}`);
+        }
+        res = preres.join("\n");
+
+        return res
+    }
     
 
 }
 
 const fs = require("fs");
+const path = require("path");
 const beautify = require("js-beautify").html;
 
 const data = fs.readFileSync("./test_schema.json", "utf-8");
@@ -200,6 +216,6 @@ const schema = JSON.parse(data);
 const html = new HtmlBuilder(schema);
 const htmlResult = beautify(html.createHtml(), { indent_size: 4});
 
-fs.writeFileSync("./index.html", htmlResult, "utf-8");
+fs.writeFileSync("./views/index.html", htmlResult, "utf-8");
 
 console.log("Файл создан");
