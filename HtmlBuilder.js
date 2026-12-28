@@ -80,9 +80,15 @@ class HtmlBuilder{
                         case key.includes("script"): // Добавление скрипта пока через файл. Если скрипт простой и без "", то можно в json через script прописать
                             rs = this.createScriptHtml(k);
                             break;
+                        case key.includes("template"):
+                            console.log("Прошел");
+                            rs = `<template>
+                            ${this.createBodyHtml(k)}
+                            </template>`
+                            break;
                         default:
-                            rs = `<${key}> 
-                            ${this.createAttributeHtml(k)}
+                            rs = `<${key} ${this.createAttributeHtml(k, ["text"])}> 
+                            ${k.text}
                             </${key}>`;
                             break;
                     }
@@ -97,7 +103,12 @@ class HtmlBuilder{
                 ${this.createStyleHtml(objList[key])}
                 </${key}>`;
                 break;
-            case typeof objList[key] === "object": // Обработка объектов
+            case key.includes("noscript"):
+                res = `<noscript>
+                ${this.createHeadConfigHtml(objList[key])}
+                </noscript>`
+                break;
+            case typeof objList[key] === "object" && !(key.includes("noscript")): // Обработка объектов
                 res = `<${key}>
                 ${this.createAttributeHtml(objList[key])}
                 </${key}>`;
