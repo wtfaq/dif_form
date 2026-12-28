@@ -1,6 +1,5 @@
 node_modules
-schema.json
-test_schema.json
+schemes
 index.html
 .gitignore
 css

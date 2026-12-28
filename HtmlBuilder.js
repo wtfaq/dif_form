@@ -2,9 +2,11 @@ class HtmlBuilder{
 
     constructor(htmlSchema) {
         this.htmlSchema = htmlSchema; // Подгружаю схему
-        this.html_config = htmlSchema.html_config;
-        this.head_config = htmlSchema.head_config;
-        this.body = htmlSchema.body;
+        this.html_config = htmlSchema.html_config; // Конфиг html 
+        this.head_config = htmlSchema.head_config; // Конфиг head
+        this.body = htmlSchema.body; // Весь body
+        this.script_up = htmlSchema.script_config.up ?? []; // Скрипт, который стоит в начале html файла
+        this.script_down = htmlSchema.script_config.down ?? []; // Скрипт, который стоит в конце html файла
     }
 
     createHtml(){ // Собирает весь html файл (Формы пока не обрабатывает)
@@ -12,9 +14,16 @@ class HtmlBuilder{
         const head_configHtml = Object.keys(this.head_config).map(key => this.createHeadConfigHtml(key, this.head_config)) // Создание head со всеми объектами
         const bodyHtml = this.body.map(key => this.createBodyHtml(key)) // Создание body со всеми объектами
 
+        let script_upHtml = [];
+        let script_downHtml = [];
+        if (this.script_up) { script_upHtml = this.script_up.map(obj => this.createScriptHtml(obj));}
+        if (this.script_down) { script_downHtml = this.script_down.map(obj => this.createScriptHtml(obj));}
+        
+
         return `
         <!DOCTYPE html>
         <html ${html_configHtml}>
+        ${script_upHtml.join("/n")}
         <head>
         ${head_configHtml.join("\n")}
         </head>
@@ -22,7 +31,7 @@ class HtmlBuilder{
         <body>
         ${bodyHtml.join("\n")}
         </body>
-
+        ${script_downHtml.join("\n")}
         </html>
         `
 
@@ -69,18 +78,8 @@ class HtmlBuilder{
                             rs = `<base ${this.createAttributeHtml(k)}/>`;
                             break;
                         case key.includes("script"): // Добавление скрипта пока через файл. Если скрипт простой и без "", то можно в json через script прописать
-                            if (k.file){
-                                rs = `<script ${this.createAttributeHtml(k, ["file" ?? "/"])}> 
-                                ${fs.readFileSync(path.resolve(k.file), "utf-8")}
-                                </script>`;
-                                break;
-                            }
-                            else {
-                                rs = `<script ${this.createAttributeHtml(k, ["script" ?? "/"])}> 
-                                ${k.script ?? ""} 
-                                </script>`;
-                                break;
-                            }
+                            rs = this.createScriptHtml(k);
+                            break;
                         default:
                             rs = `<${key}> 
                             ${this.createAttributeHtml(k)}
@@ -181,6 +180,10 @@ class HtmlBuilder{
                     middle = obj[key].map(k => this.createBodyHtml(k));
                     preres.push(middle.join("\n"));
                     break;
+                case key.includes("script"):
+                    middle = obj[key].map(k => this.createScriptHtml(k));
+                    preres.push(middle.join("\n"));
+                    break;
             }
 
         }
@@ -202,15 +205,28 @@ class HtmlBuilder{
 
         return res
     }
-    
 
+    createScriptHtml(obj) { // Сборка html кода скрипта
+        let res = ``;
+
+        if (obj.file) {
+            res = `<script ${this.createAttributeHtml(obj, ["file" ?? "/", "script"])}>
+            ${fs.readFileSync(path.resolve(obj.file), "utf-8")}
+            </script>`; // Читает скрипт из файла
+        }
+        else {
+            res = `<script ${this.createAttributeHtml(obj, ["script" ?? "/"])}> ${obj.script ?? ""} </script>`;
+        }
+
+        return res
+    }
 }
 
 const fs = require("fs");
 const path = require("path");
 const beautify = require("js-beautify").html;
 
-const data = fs.readFileSync("./test_schema.json", "utf-8");
+const data = fs.readFileSync("./schemes/test_schema.json", "utf-8");
 const schema = JSON.parse(data);
 
 const html = new HtmlBuilder(schema);
